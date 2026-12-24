@@ -1,1 +1,1 @@
-# Stride-Walking-
+# Stride-Walking- Free Walking Paid Capability
