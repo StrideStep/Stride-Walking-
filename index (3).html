@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Stride — Walk Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0d1421;--panel:#151f30;--panel2:#1c2a3e;--muted:#9aabc2;--text:#f4f7fb;--mint:#65e0b4;--blue:#73a8ff;--line:#29374b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:90px}
+header{padding:18px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(140deg,#17263b,#101827);position:sticky;top:0;z-index:900}
+.brand{font-weight:900;letter-spacing:2px;font-size:19px}.brand span{color:var(--mint)}.pill{font-size:11px;color:var(--mint);border:1px solid #326d60;padding:5px 9px;border-radius:99px}
+main{max-width:850px;margin:auto;padding:14px}.screen{display:none}.screen.active{display:block}.eyebrow{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:1.2px;font-weight:700}
+h1{font-size:27px;margin:5px 0 14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:19px;padding:16px;margin-bottom:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:var(--panel2);border-radius:14px;padding:13px}.stat .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;margin:5px 0}.stat small{color:var(--muted)}
+.progress{height:8px;background:#344258;border-radius:9px;overflow:hidden;margin:10px 0}.progress i{display:block;height:100%;background:var(--mint);width:0}
+button{border:0;border-radius:14px;padding:13px 14px;font-weight:800;font-size:14px;cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}
+.primary{background:var(--mint);color:#09251d;width:100%}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.danger{background:#492532;color:#ffdce4}.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:110px}.muted{color:var(--muted)}
+#map{height:52vh;min-height:330px;border-radius:16px;overflow:hidden;background:#26364b}.mapwrap{position:relative}#walkMap{height:48vh;min-height:310px;border-radius:16px;overflow:hidden}.bigtime{text-align:center;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0}
+.walkmetrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.walkmetrics strong{display:block;font-size:21px}.walkmetrics span{font-size:11px;color:var(--muted)}
+input{background:#0e1725;color:white;border:1px solid var(--line);border-radius:10px;padding:12px;width:100%;font-size:16px}label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+.walkitem{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.walkitem:last-child{border:0}.notice{font-size:12px;line-height:1.5;color:var(--muted)}
+.nav{position:fixed;bottom:0;left:0;right:0;padding:9px 8px calc(9px + env(safe-area-inset-bottom));background:#111b2aee;backdrop-filter:blur(15px);display:flex;justify-content:space-around;border-top:1px solid var(--line);z-index:1000}.nav button{background:none;color:var(--muted);font-size:11px;padding:6px 10px;min-width:0}.nav button.active{color:var(--mint)}.nav b{display:block;font-size:19px;margin-bottom:2px}
+.maplabel{position:absolute;z-index:500;top:10px;left:10px;background:#101827eF;padding:8px 11px;border-radius:10px;font-size:12px}
+.point-list{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.point-chip{background:#24354b;border:1px solid #3a506d;color:#fff;border-radius:999px;padding:8px 11px;font-size:12px}
+.route-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:13px;margin:9px 0}
+.route-card strong{font-size:15px}.route-actions{display:flex;gap:7px;margin-top:10px}.route-actions button{flex:1}
+.active-route{border-color:var(--mint);box-shadow:0 0 0 1px #65e0b455}
+.small{font-size:11px}.status{padding:9px 11px;border-radius:10px;background:#1c2a3e;color:var(--muted);font-size:12px;margin:9px 0}
+.leaflet-container{background:#dbe5ed}
+.chart-controls{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.chart-controls button{flex:1;min-width:55px;padding:9px 7px;font-size:12px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}.chart-controls button.selected{background:var(--mint);color:#09251d;border-color:var(--mint)}
+.chart-wrap{height:220px;position:relative;display:flex;align-items:stretch;gap:5px;padding:12px 2px 0;border-bottom:1px solid var(--line);overflow:visible}.chart-col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px}.chart-track{height:150px;width:100%;display:flex;align-items:flex-end;justify-content:center}.chart-bar{appearance:none;border:0;padding:0;cursor:pointer;width:min(26px,72%);min-height:2px;background:linear-gradient(180deg,#65e0b4,#3a9d86);border-radius:7px 7px 2px 2px;transition:filter .15s,opacity .15s}.chart-bar:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.chart-bar.selected{filter:brightness(1.2);box-shadow:0 0 0 2px var(--mint)}.chart-label{font-size:9px;color:var(--muted);white-space:nowrap;padding-bottom:8px}.chart-tooltip{display:none;position:absolute;z-index:5;top:5px;left:50%;transform:translateX(-50%);min-width:max-content;max-width:220px;padding:9px 12px;border:1px solid var(--mint);border-radius:12px;background:var(--panel2);box-shadow:0 5px 18px #0005;font-size:12px;color:var(--text);text-align:center;pointer-events:none}.chart-tooltip.visible{display:block}.chart-tooltip strong{display:block;color:var(--mint);font-size:13px}.chart-tooltip:after{content:'';position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:var(--panel2);border-right:1px solid var(--mint);border-bottom:1px solid var(--mint);transform:translateX(-50%) rotate(45deg)}.chart-average{font-size:11px;color:var(--muted);margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}.chart-average strong{color:var(--text);font-size:13px}.chart-summary{display:flex;justify-content:space-between;align-items:end;gap:10px}.chart-summary strong{font-size:25px}.chart-summary span{font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="brand">STRIDE<span>.</span></div><div class="pill">YOUR WALKING CLUB</div></header>
+<main>
+<section id="home" class="screen active">
+ <div class="eyebrow">Your progress</div><h1>Every step counts.</h1>
+ <div class="card"><div class="eyebrow">Today</div><div class="stats">
+  <div class="stat"><small>Distance</small><div class="v" id="todayMiles">0.00 mi</div><small>Walked today</small></div>
+  <div class="stat"><small>Steps</small><div class="v" id="todaySteps">0</div><small>From Apple Health</small></div>
+  <div class="stat"><small>Moving time</small><div class="v" id="todayTime">0m</div><small>Stride timer only</small></div>
+  <div class="stat"><small>Walks</small><div class="v" id="todayWalks">0</div><small>Sessions today</small></div>
+ </div></div>
+ <div class="card">
+  <div class="row" style="align-items:center"><div><div class="eyebrow">Apple Health</div><div class="notice" id="healthStatus">Not synced yet. Sync to load your full-day totals.</div></div></div>
+  <div class="stats" style="margin-top:10px">
+   <div class="stat"><small>Health distance</small><div class="v" id="healthMiles">—</div><small>Today</small></div>
+   <div class="stat"><small>Health steps</small><div class="v" id="healthSteps">—</div><small>Today</small></div>
+  </div>
+  <button class="primary" style="margin-top:12px" onclick="launchHealthShortcut()">↻ SYNC APPLE HEALTH</button>
+  <p class="notice">Reads today's steps and walking distance from Apple Health using your iPhone Shortcut. Sync before Start, then sync again after your walk before Finish. Moving time comes only from the Stride timer.</p>
+ </div>
+ <div class="card"><div class="row" style="align-items:center"><div><div class="eyebrow">Weekly distance</div><div class="v" style="font-size:29px;font-weight:800" id="weekMiles">0.00 mi</div></div><div style="margin-left:auto;text-align:right"><div class="eyebrow">Goal</div><strong id="goalLabel">10 mi</strong></div></div><div class="progress"><i id="goalBar"></i></div><div class="notice">Your personal leaderboard. Keep showing up and beat your best.</div></div>
+ <div class="card"><div class="eyebrow">Your saved routes</div><div id="homeRoutes" class="muted">Create and save a route to see it here.</div></div>
+ <button class="primary" onclick="startUnplanned()">＋ START A WALK</button>
+ <div class="eyebrow" style="margin:20px 0 8px">Recent activity</div><div class="card" id="recentHome"><div class="muted">Your completed walks will show up here.</div></div>
+ <p class="notice">Daily steps and distance come from Apple Health. Moving time is counted only while Stride’s walk timer is running. GPS is used only for the live map/location display; browser GPS may pause when the phone locks.</p>
+</section>
+
+<section id="track" class="screen">
+ <div class="eyebrow">Activity</div><h1 id="trackTitle">Track your walk</h1>
+ <div class="card"><div class="walkmetrics"><div><strong id="liveDistance">0.00</strong><span>MILES</span></div><div><strong id="livePace">—</strong><span>MIN / MI</span></div><div><strong id="liveSteps">0</strong><span>EST. STEPS</span></div></div>
+ <div class="bigtime" id="clock">00:00:00</div>
+ <div class="mapwrap"><div id="walkMap"></div><div class="maplabel" id="gpsStatus">GPS not started</div></div>
+ <div id="followStatus" class="status">Choose a saved route on Home to follow it during your walk.</div>
+ <div class="row"><button class="primary" id="startBtn" onclick="startWalk()">START</button><button class="secondary" id="pauseBtn" onclick="pauseWalk()" disabled>PAUSE</button></div>
+ <button class="secondary" style="width:100%;margin-top:9px" onclick="launchHealthShortcut()">↻ SYNC HEALTH BEFORE FINISHING</button>
+ <button class="danger" style="width:100%;margin-top:9px" id="finishBtn" onclick="finishWalk()" disabled>FINISH WALK</button></div>
+ <p class="notice">Allow location access. Your live GPS dot is for map orientation only. Apple Health supplies walk distance and steps.</p>
+</section>
+
+<section id="routes" class="screen">
+ <div class="eyebrow">Explore</div><h1>Build your route</h1>
+ <div class="card">
+  <div class="notice">Tap <b>Add point</b>, then tap the map where you want a stop. Your points are connected with a line. You can move a point by dragging it, or select it and remove it.</div>
+  <div class="row" style="margin-top:12px">
+   <button class="primary" id="addPointBtn" onclick="toggleAddPoint()">＋ ADD POINT</button>
+   <button class="secondary" onclick="undoPoint()">UNDO LAST</button>
+   <button class="secondary" onclick="removeSelectedPoint()">REMOVE SELECTED</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+   <button class="secondary" onclick="locateForRoute()">◎ USE MY LOCATION</button>
+   <button class="secondary" id="closeLoopBtn" onclick="toggleCloseLoop()">CLOSE LOOP</button>
+   <button class="secondary" onclick="clearRoute()">CLEAR ALL POINTS</button>
+  </div>
+  <div id="map" style="margin-top:12px"></div>
+  <div id="pointList" class="point-list"></div>
+  <div class="row"><button class="primary" onclick="buildRoute()">CREATE WALKING PATH</button><button class="secondary" onclick="saveRoute()">SAVE ROUTE</button></div>
+  <div id="routeInfo" class="notice" style="margin-top:10px">Add at least two points to create a route.</div>
+ </div>
+ <div class="card"><div class="eyebrow">Saved routes</div><div id="savedRoutes" class="muted">Your saved routes will appear here.</div></div>
+</section>
+
+<section id="history" class="screen">
+ <div class="eyebrow">Your effort adds up</div><h1>Activity</h1>
+ <div class="card">
+  <div class="chart-controls" id="rangeControls"><button data-range="day" onclick="setChartRange('day')">Day</button><button data-range="week" class="selected" onclick="setChartRange('week')">Week</button><button data-range="month" onclick="setChartRange('month')">Month</button><button data-range="6m" onclick="setChartRange('6m')">6 Months</button><button data-range="year" onclick="setChartRange('year')">Year</button></div>
+  <div class="chart-controls" id="metricControls"><button data-metric="miles" class="selected" onclick="setChartMetric('miles')">Miles</button><button data-metric="steps" onclick="setChartMetric('steps')">Steps</button></div>
+  <div class="chart-summary"><div><span id="chartPeriodLabel">Last 7 days</span><br><strong id="chartTotal">0.00 mi</strong></div><span id="chartSubLabel">Daily totals</span></div>
+  <div class="chart-wrap" id="activityChart" aria-label="Activity bar chart"><div class="chart-tooltip" id="chartTooltip" aria-live="polite"></div></div>
+  <div class="chart-average" id="chartAverage">Average: —</div>
+  <p class="notice" id="chartNote">Daily totals from Apple Health. Sync each day to fill in your history.</p>
+ </div>
+ <div class="eyebrow" style="margin:18px 0 8px">Your stats</div>
+ <div class="card"><div class="stats"><div class="stat"><small>All-time distance</small><div class="v" id="allMiles">0.00</div><small>miles · completed walks</small></div><div class="stat"><small>All-time walks</small><div class="v" id="allWalks">0</div><small>sessions</small></div><div class="stat"><small>Longest walk</small><div class="v" id="longest">0.00</div><small>miles</small></div><div class="stat"><small>Best pace</small><div class="v" id="bestPace">—</div><small>min / mi</small></div></div></div>
+ <div class="eyebrow" style="margin:18px 0 8px">Completed walks</div><div class="card" id="historyList"><div class="muted">No walks logged yet.</div></div><button class="secondary" style="width:100%" onclick="exportData()">EXPORT MY WALK DATA</button>
+</section>
+
+<section id="settings" class="screen">
+ <div class="eyebrow">Personalize</div><h1>Settings</h1>
+ <div class="card"><label for="stride">Your average step length (inches)</label><input id="stride" type="number" min="10" max="48" step="0.5" value="28"><label for="goal">Weekly distance goal (miles)</label><input id="goal" type="number" min="1" max="200" value="10"><button class="primary" style="margin-top:13px" onclick="saveSettings()">SAVE SETTINGS</button></div>
+ <div class="card"><strong>Privacy</strong><p class="notice">Walk history and saved routes are stored on this device in this browser. GPS tracking requires location permission and an internet connection for map tiles.</p><button class="danger" style="width:100%" onclick="clearAll()">DELETE ALL APP DATA</button></div>
+</section>
+</main>
+<nav class="nav">
+ <button class="active" data-screen="home" onclick="show('home')"><b>⌂</b>Home</button>
+ <button data-screen="track" onclick="show('track')"><b>◉</b>Track</button>
+ <button data-screen="routes" onclick="show('routes')"><b>⌖</b>Routes</button>
+ <button data-screen="history" onclick="show('history')"><b>▤</b>History</button>
+ <button data-screen="settings" onclick="show('settings')"><b>⚙</b>Settings</button>
+</nav>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let walks=get('stride_walks',[]),routes=get('stride_routes',[]),settings=get('stride_settings',{stride:28,goal:10});
+let healthCurrent=get('stride_health_current',null),healthDays=get('stride_health_days',{});
+let chartRange='week',chartMetric='miles';
+let walkSession=get('stride_active_session',null),walkHealthBaseline=walkSession?.baseline||null;
+let map,walkMap,routePoints=[],routeLine=null,routeMarkers=[],selectedPoint=-1,addMode=false,plannedRoute=null,closedLoop=false;
+let watch=null,recording=false,paused=false,startAt=0,elapsed=0,lastPoint=null,track=[],distance=0,tick=null;
+let activeRoute=null,walkRouteLine=null,gpsMarker=null,actualLines=[];
+
+function show(id){
+ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
+ document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.screen===id));
+ if(id==='routes')setTimeout(initRouteMap,120);
+ if(id==='track')setTimeout(()=>{initWalkMap();if(walkMap)walkMap.invalidateSize()},120);
+ render();
+}
+function initRouteMap(){
+ if(!window.L){$('routeInfo').textContent='Map library did not load. Check your internet connection and refresh.';return}
+ if(map){map.invalidateSize();return}
+ map=L.map('map').setView([27.94,-82.29],13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ map.on('click',e=>{if(!addMode)return;routePoints.push({lat:e.latlng.lat,lng:e.latlng.lng});selectedPoint=routePoints.length-1;drawRoutePoints()});
+}
+function initWalkMap(){
+ if(!window.L)return;
+ if(walkMap){walkMap.invalidateSize();return}
+ walkMap=L.map('walkMap',{zoomControl:true}).setView([27.94,-82.29],15);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(walkMap);
+}
+function toggleAddPoint(){
+ addMode=!addMode;
+ $('addPointBtn').textContent=addMode?'TAP MAP TO ADD • DONE':'＋ ADD POINT';
+ $('addPointBtn').classList.toggle('primary',addMode);
+ $('routeInfo').textContent=addMode?'Add point mode is on. Tap the map to place a point.':'Add point mode is off.';
+}
+function toggleCloseLoop(){
+ if(routePoints.length<2)return alert('Add at least two points before closing a loop.');
+ closedLoop=!closedLoop;
+ plannedRoute=null;
+ updateCloseLoopButton();
+ drawRoutePoints();
+ $('routeInfo').textContent=closedLoop?'Loop closed: the walking path will return to your first point.':'Loop reopened: the route will end at its last point.';
+}
+function updateCloseLoopButton(){
+ const btn=$('closeLoopBtn');
+ if(!btn)return;
+ btn.textContent=closedLoop?'↶ REOPEN ROUTE':'CLOSE LOOP';
+ btn.classList.toggle('primary',closedLoop);
+ btn.classList.toggle('secondary',!closedLoop);
+ btn.disabled=routePoints.length<2;
+}
+function drawRoutePoints(){
+ if(!map)initRouteMap();
+ if(!map)return;
+ routeMarkers.forEach(m=>map.removeLayer(m));routeMarkers=[];
+ routePoints.forEach((p,i)=>{
+  const marker=L.marker([p.lat,p.lng],{draggable:true}).addTo(map);
+  marker.bindTooltip('Point '+(i+1)+(i===selectedPoint?' • selected':''),{permanent:false});
+  marker.on('click',()=>{selectedPoint=i;drawRoutePoints()});
+  marker.on('dragend',e=>{const ll=e.target.getLatLng();routePoints[i]={lat:ll.lat,lng:ll.lng};selectedPoint=i;drawRoutePoints()});
+  routeMarkers.push(marker);
+ });
+ if(routeLine)map.removeLayer(routeLine);
+ routeLine=null;
+ if(routePoints.length>1){const preview=routePoints.map(p=>[p.lat,p.lng]);if(closedLoop)preview.push(preview[0]);routeLine=L.polyline(preview,{color:'#65e0b4',weight:5,dashArray:'8 7'}).addTo(map);}
+ if(routePoints.length)map.fitBounds(L.latLngBounds(routePoints.map(p=>[p.lat,p.lng])),{padding:[30,30]});
+ renderPointList();
+ updateCloseLoopButton();
+ plannedRoute=null;
+}
+function renderPointList(){
+ const el=$('pointList');
+ if(!routePoints.length){el.innerHTML='<span class="notice">No points yet.</span>';return}
+ el.innerHTML=routePoints.map((p,i)=>`<button class="point-chip" onclick="selectPoint(${i})" style="${i===selectedPoint?'border-color:#65e0b4;color:#65e0b4':''}">Point ${i+1} ${i===selectedPoint?'✓':''}</button>`).join('');
+}
+function selectPoint(i){selectedPoint=i;drawRoutePoints();if(routeMarkers[i]){map.setView(routeMarkers[i].getLatLng(),Math.max(map.getZoom(),15));routeMarkers[i].openTooltip()}}
+function undoPoint(){if(!routePoints.length)return;routePoints.pop();selectedPoint=routePoints.length-1;drawRoutePoints();$('routeInfo').textContent='Last point removed.'}
+function removeSelectedPoint(){if(selectedPoint<0||!routePoints[selectedPoint]){alert('Select a point first by tapping its marker or point button.');return}routePoints.splice(selectedPoint,1);selectedPoint=Math.min(selectedPoint,routePoints.length-1);drawRoutePoints();$('routeInfo').textContent='Selected point removed.'}
+function clearRoute(){routePoints=[];selectedPoint=-1;plannedRoute=null;closedLoop=false;updateCloseLoopButton();if(routeLine&&map)map.removeLayer(routeLine);routeLine=null;routeMarkers.forEach(m=>map&&map.removeLayer(m));routeMarkers=[];renderPointList();$('routeInfo').textContent='All route points cleared.'}
+function locateForRoute(){
+ initRouteMap();if(!navigator.geolocation)return alert('Location is not available in this browser.');
+ navigator.geolocation.getCurrentPosition(pos=>{const p={lat:pos.coords.latitude,lng:pos.coords.longitude};routePoints.unshift(p);selectedPoint=0;drawRoutePoints();map.setView([p.lat,p.lng],16);$('routeInfo').textContent='Your current location was added as the first point.'},e=>alert('Could not get your location: '+e.message),{enableHighAccuracy:true,timeout:15000});
+}
+function meters(a,b){const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(b[0]-a[0]),dLon=rad(b[1]-a[1]),x=Math.sin(dLat/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+async function buildRoute(){
+ initRouteMap();
+ if(routePoints.length<2)return alert('Add at least two points first.');
+ const routingPoints=routePoints.map(p=>({...p}));
+ if(closedLoop)routingPoints.push({...routingPoints[0]});
+ const chunkSize=5,allCoords=[];
+ let totalMiles=0,totalMinutes=0,section=0;
+ $('routeInfo').textContent='Creating walking path…';
+ try{
+  for(let start=0;start<routingPoints.length-1;start+=chunkSize-1){
+   section++;
+   const chunk=routingPoints.slice(start,Math.min(start+chunkSize,routingPoints.length));
+   if(chunk.length<2)break;
+   $('routeInfo').textContent='Creating walking path… section '+section;
+   const body={locations:chunk.map(p=>({lat:p.lat,lon:p.lng})),costing:'pedestrian',units:'miles'};
+   const res=await fetch('https://valhalla1.openstreetmap.de/route',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+   if(!res.ok)throw Error('The walking route service failed on section '+section+'.');
+   const data=await res.json();
+   if(!data.trip?.legs?.length)throw Error('No walkable path was found on section '+section+'.');
+   for(const leg of data.trip.legs){
+    const decoded=decodePolyline(leg.shape,6);
+    if(allCoords.length)decoded.shift();
+    allCoords.push(...decoded);
+   }
+   totalMiles+=Number(data.trip.summary?.length||0);
+   totalMinutes+=Number(data.trip.summary?.time||0)/60;
+  }
+  if(allCoords.length<2)throw Error('The routing service did not return a usable path.');
+  plannedRoute={points:routePoints.map(p=>({...p})),geometry:allCoords,miles:totalMiles,minutes:totalMinutes,closedLoop};
+  if(routeLine)map.removeLayer(routeLine);
+  routeLine=L.polyline(allCoords,{color:'#73a8ff',weight:6,opacity:.95}).addTo(map);
+  map.fitBounds(routeLine.getBounds(),{padding:[25,25]});
+  $('routeInfo').textContent=totalMiles.toFixed(2)+' miles · about '+Math.round(totalMinutes)+' min walking'+(closedLoop?' · loop returns to start':'')+'. Save this route when you are happy with it.';
+ }catch(err){
+  $('routeInfo').textContent='Could not create walking path: '+err.message+' You can still save the points as a simple route.';
+ }
+}
+function saveRoute(){
+ if(routePoints.length<2)return alert('Add at least two points before saving.');
+ const name=prompt('What would you like to name this route?','My walking route');if(!name||!name.trim())return;
+ const route={id:Date.now(),name:name.trim(),points:routePoints.map(p=>({...p})),geometry:plannedRoute?.geometry||routePoints.map(p=>[p.lat,p.lng]),miles:plannedRoute?.miles||routeDistance(routePoints),minutes:plannedRoute?.minutes||0,closedLoop,created:new Date().toISOString()};
+ routes.unshift(route);put('stride_routes',routes);renderRoutes();renderHomeRoutes();$('routeInfo').textContent='Saved "'+route.name+'". You can start it from Home.';
+}
+function routeDistance(points){let m=0;for(let i=1;i<points.length;i++)m+=meters([points[i-1].lat,points[i-1].lng],[points[i].lat,points[i].lng]);return m/1609.344}
+function renderRoutes(){
+ const el=$('savedRoutes');
+ if(!routes.length){el.innerHTML='<div class="muted">No saved routes yet.</div>';return}
+ el.innerHTML=routes.map((r,i)=>`<div class="route-card"><strong>${esc(r.name)}</strong><div class="notice">${Number(r.miles||0).toFixed(2)} mi · ${r.points?.length||r.geometry?.length||0} points</div><div class="route-actions"><button class="secondary" onclick="editSavedRoute(${i})">EDIT</button><button class="secondary" onclick="startSavedRoute(${i})">START</button><button class="danger" onclick="deleteRoute(${i})">DELETE</button></div></div>`).join('');
+}
+function renderHomeRoutes(){
+ const el=$('homeRoutes');
+ if(!routes.length){el.innerHTML='Create and save a route in the Routes tab to see it here.';return}
+ el.innerHTML=routes.map((r,i)=>`<div class="route-card"><strong>${esc(r.name)}</strong><div class="notice">${Number(r.miles||0).toFixed(2)} mi</div><div class="route-actions"><button class="primary" onclick="startSavedRoute(${i})">START THIS ROUTE</button><button class="secondary" onclick="editSavedRoute(${i})">EDIT</button></div></div>`).join('');
+}
+function editSavedRoute(i){
+ const r=routes[i];if(!r)return;
+ routePoints=(r.points&&r.points.length?r.points:r.geometry.map(p=>({lat:p[0],lng:p[1]}))).map(p=>Array.isArray(p)?{lat:p[0],lng:p[1]}:{lat:p.lat,lng:p.lng});
+ selectedPoint=-1;closedLoop=!!r.closedLoop;plannedRoute=r.geometry?{points:routePoints,geometry:r.geometry,miles:r.miles||0,minutes:r.minutes||0,closedLoop}:null;
+ show('routes');setTimeout(()=>{initRouteMap();drawRoutePoints();$('routeInfo').textContent='Editing "'+r.name+'". Drag points, add or remove points, then save as a new route.'},180);
+}
+function deleteRoute(i){if(!confirm('Delete "'+routes[i].name+'"?'))return;routes.splice(i,1);put('stride_routes',routes);renderRoutes();renderHomeRoutes()}
+function startUnplanned(){activeRoute=null;show('track');setTimeout(()=>startWalk(),250)}
+function startSavedRoute(i){activeRoute=routes[i];show('track');setTimeout(()=>{initWalkMap();drawActiveRoute();startWalk()},250)}
+function drawActiveRoute(){
+ initWalkMap();if(!walkMap||!activeRoute)return;
+ if(walkRouteLine)walkMap.removeLayer(walkRouteLine);
+ const geom=activeRoute.geometry||[];
+ const latlng=geom.map(p=>Array.isArray(p)?p:[p.lat,p.lng]);
+ if(latlng.length>1){walkRouteLine=L.polyline(latlng,{color:'#73a8ff',weight:6,opacity:.95}).addTo(walkMap);walkMap.fitBounds(walkRouteLine.getBounds(),{padding:[25,25]})}
+ $('trackTitle').textContent='Following: '+activeRoute.name;
+ $('followStatus').textContent='Following "'+activeRoute.name+'". Your live GPS dot will show your position against the blue route.';
+}
+function startWalk(){
+ if(recording)return;
+ const today=new Date().toDateString();
+ if(!healthCurrent||healthCurrent.date!==today){
+  alert('Sync Apple Health first so Stride can capture your starting steps and distance.');
+  return;
+ }
+ initWalkMap();
+ if(!navigator.geolocation)return alert('GPS is not supported in this browser.');
+ if(!window.isSecureContext)return alert('GPS needs a secure HTTPS connection.');
+ if(!window.L)return alert('The map library did not load. Check your internet connection and refresh.');
+ recording=true;paused=false;elapsed=0;startAt=Date.now();
+ walkHealthBaseline={steps:healthCurrent.steps,miles:healthCurrent.miles,date:healthCurrent.date,syncedAt:healthCurrent.syncedAt};
+ walkSession={baseline:walkHealthBaseline,startAt,elapsed:0,paused:false,track:[],activeRouteName:activeRoute?.name||''};
+ saveWalkSession();
+ $('startBtn').disabled=true;$('pauseBtn').disabled=false;$('finishBtn').disabled=false;
+ $('gpsStatus').textContent='Waiting for GPS…';
+ startGpsWatcher();
+ tick=setInterval(updateClock,500);
+}
+function saveWalkSession(){
+ if(!walkSession)return;
+ walkSession={...walkSession,baseline:walkHealthBaseline,startAt,elapsed,paused,track};
+ put('stride_active_session',walkSession);
+}
+function startGpsWatcher(){
+ if(watch!==null)navigator.geolocation.clearWatch(watch);
+ watch=navigator.geolocation.watchPosition(onPosition,e=>{
+  $('gpsStatus').textContent='GPS: '+e.message;
+ },{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+}
+function restoreWalkSession(){
+ const saved=get('stride_active_session',null);
+ if(!saved||!saved.baseline)return false;
+ walkSession=saved;walkHealthBaseline=saved.baseline;
+ recording=true;paused=!!saved.paused||!!saved.pendingFinish;
+ startAt=Number(saved.startAt)||Date.now();
+ elapsed=Number(saved.elapsed)||0;
+ track=Array.isArray(saved.track)?saved.track:[];
+ if(!paused)elapsed=Date.now()-startAt;
+ $('startBtn').disabled=true;$('pauseBtn').disabled=!!saved.pendingFinish;$('finishBtn').disabled=!!saved.pendingFinish;
+ $('pauseBtn').textContent=paused?'RESUME':'PAUSE';
+ $('gpsStatus').textContent=saved.pendingFinish?'Walk stopped · sync Health to save it':(paused?'Paused':'Walk restored after Health sync');
+ if(!paused){startGpsWatcher();if(!tick)tick=setInterval(updateClock,500)}
+ else{if(tick){clearInterval(tick);tick=null}if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null}}
+ updateClock();
+ show('track');
+ return true;
+}
+function pauseWalk(){
+ if(!recording)return;
+ if(!paused){
+  paused=true;elapsed=Date.now()-startAt;clearInterval(tick);tick=null;
+  if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null}
+  $('pauseBtn').textContent='RESUME';$('gpsStatus').textContent='Paused';
+ } else {
+  paused=false;startAt=Date.now()-elapsed;
+  startGpsWatcher();tick=setInterval(updateClock,500);
+  $('pauseBtn').textContent='PAUSE';$('gpsStatus').textContent='Recording';
+ }
+ saveWalkSession();
+}
+function onPosition(pos){
+ if(!recording||paused)return;
+ const p=[pos.coords.latitude,pos.coords.longitude];
+ $('gpsStatus').textContent='GPS accuracy ±'+Math.round(pos.coords.accuracy)+' m';
+ if(gpsMarker)gpsMarker.setLatLng(p);else gpsMarker=L.circleMarker(p,{radius:9,color:'#fff',weight:3,fillColor:'#65e0b4',fillOpacity:1}).addTo(walkMap);
+ if(lastPoint){const d=meters(lastPoint,p);if(d>2&&d<100){distance+=d;track.push(p);actualLines.push(L.polyline([lastPoint,p],{color:'#65e0b4',weight:5}).addTo(walkMap))}}else track.push(p);
+ lastPoint=p;walkMap.panTo(p,{animate:true});if(walkSession){walkSession.track=track;saveWalkSession()}updateMetrics();
+}
+function updateClock(){if(!paused)elapsed=Date.now()-startAt;const s=Math.floor(elapsed/1000);$('clock').textContent=[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');saveWalkSession();updateMetrics()}
+function updateMetrics(){
+ $('liveDistance').textContent='—';
+ $('livePace').textContent='—';
+ $('liveSteps').textContent='—';
+}
+function finishWalk(){
+ if(!recording||!walkHealthBaseline){
+  alert('There is no active walk to finish.');
+  return;
+ }
+ if(!confirm('Finish this walk? Stride will stop the timer and save the walk after the latest Apple Health sync.'))return;
+ if(!paused)elapsed=Math.max(0,Date.now()-startAt);
+ paused=true;
+ if(tick){clearInterval(tick);tick=null}
+ if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null}
+ if(walkSession){walkSession.pendingFinish=true;walkSession.paused=true;walkSession.elapsed=elapsed;walkSession.track=track;put('stride_active_session',walkSession)}
+ $('pauseBtn').disabled=true;$('finishBtn').disabled=true;$('startBtn').disabled=true;
+ $('pauseBtn').textContent='PAUSED';$('gpsStatus').textContent='Walk stopped · checking Apple Health…';
+ const latest=healthCurrent;
+ if(latest&&latest.date===walkHealthBaseline.date&&latest.syncedAt>walkHealthBaseline.syncedAt){
+  saveFinishedWalk(latest);
+ }else{
+  saveWalkSession();
+  alert('Your timer has stopped. Now tap SYNC HEALTH to save this walk to History.');
+ }
+}
+function saveFinishedWalk(latest){
+ if(!walkSession||!walkHealthBaseline||!latest)return;
+ const miles=Math.max(0,Number(latest.miles)-Number(walkHealthBaseline.miles));
+ const steps=Math.max(0,Number(latest.steps)-Number(walkHealthBaseline.steps));
+ const ms=Math.max(0,Number(elapsed)||Number(walkSession.elapsed)||0);
+ const walk={date:new Date().toISOString(),miles:Number(miles.toFixed(3)),steps:Math.round(steps),ms,pace:miles>0?ms/60000/miles:0,source:'Apple Health',routeName:walkSession.activeRouteName||activeRoute?.name||''};
+ walks.unshift(walk);put('stride_walks',walks);
+ recording=false;paused=false;walkHealthBaseline=null;walkSession=null;
+ localStorage.removeItem('stride_active_session');
+ elapsed=0;startAt=0;lastPoint=null;track=[];distance=0;
+ $('clock').textContent='00:00:00';$('startBtn').disabled=false;$('pauseBtn').disabled=true;$('finishBtn').disabled=true;
+ $('pauseBtn').textContent='PAUSE';$('gpsStatus').textContent='Walk saved!';
+ activeRoute=null;$('trackTitle').textContent='Track your walk';$('followStatus').textContent='Choose a saved route on Home to follow it during your walk.';
+ render();show('history');
+}
+function decodePolyline(str,precision=6){let i=0,lat=0,lng=0,out=[],factor=10**precision;while(i<str.length){let result=0,shift=0,b;do{b=str.charCodeAt(i++)-63;result|=(b&31)<<shift;shift+=5}while(b>=32);lat+=result&1?~(result>>1):(result>>1);result=0;shift=0;do{b=str.charCodeAt(i++)-63;result|=(b&31)<<shift;shift+=5}while(b>=32);lng+=result&1?~(result>>1):(result>>1);out.push([lat/factor,lng/factor])}return out}
+function fmtPace(p){let m=Math.floor(p),s=Math.round((p-m)*60);if(s===60){m++;s=0}return m+':'+String(s).padStart(2,'0')}
+function fmtDuration(ms){const s=Math.floor(ms/1000);return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'}
+
+function launchHealthShortcut(){
+ const shortcutName='Stride Health Sync';
+ const url='shortcuts://run-shortcut?name='+encodeURIComponent(shortcutName);
+ if(walkSession)saveWalkSession();
+ $('healthStatus').textContent='Opening the iPhone Shortcut…';
+ window.location.href=url;
+}
+function receiveHealthSync(){
+ const q=new URLSearchParams(location.search);
+ if(q.get('strideSync')!=='1')return;
+ const steps=Number(q.get('steps')),miles=Number(q.get('miles'));
+ if(!Number.isFinite(steps)||!Number.isFinite(miles)||steps<0||miles<0)return;
+ const today=new Date().toDateString();
+ healthCurrent={steps:Math.round(steps),miles:Number(miles.toFixed(3)),date:today,syncedAt:Date.now()};
+ healthDays[today]={steps:healthCurrent.steps,miles:healthCurrent.miles,syncedAt:healthCurrent.syncedAt};
+ put('stride_health_current',healthCurrent);put('stride_health_days',healthDays);
+ history.replaceState({},document.title,location.pathname);
+ $('healthStatus').textContent='Synced from Apple Health at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.';
+ const saved=get('stride_active_session',null);
+ if(saved&&saved.pendingFinish){
+  walkSession=saved;walkHealthBaseline=saved.baseline;elapsed=Number(saved.elapsed)||0;
+  saveFinishedWalk(healthCurrent);
+ }else if(saved||walkSession){
+  restoreWalkSession();
+ }else{render()}
+}
+function render(){
+ const today=new Date().toDateString(),tod=walks.filter(w=>new Date(w.date).toDateString()===today),weekKeys=Object.keys(healthDays).filter(k=>Date.now()-new Date(k).getTime()<7*86400000);
+ const todayHealth=healthDays[today]||healthCurrent;
+ $('todayMiles').textContent=(todayHealth?Number(todayHealth.miles).toFixed(2):tod.reduce((a,w)=>a+w.miles,0).toFixed(2))+' mi';
+ $('todaySteps').textContent=(todayHealth?Number(todayHealth.steps):tod.reduce((a,w)=>a+w.steps,0)).toLocaleString();
+ $('todayTime').textContent=Math.round(tod.reduce((a,w)=>a+w.ms,0)/60000)+'m';$('todayWalks').textContent=tod.length;
+ $('healthMiles').textContent=todayHealth?Number(todayHealth.miles).toFixed(2)+' mi':'—';
+ $('healthSteps').textContent=todayHealth?Number(todayHealth.steps).toLocaleString():'—';
+ if(healthCurrent&&healthCurrent.date===today)$('healthStatus').textContent='Last synced '+new Date(healthCurrent.syncedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.';
+ const wm=weekKeys.length?weekKeys.reduce((a,k)=>a+Number(healthDays[k].miles||0),0):walks.filter(w=>Date.now()-new Date(w.date).getTime()<7*86400000).reduce((a,w)=>a+w.miles,0);$('weekMiles').textContent=wm.toFixed(2)+' mi';$('goalLabel').textContent=settings.goal+' mi';$('goalBar').style.width=Math.min(100,wm/settings.goal*100)+'%';
+ $('allMiles').textContent=walks.reduce((a,w)=>a+w.miles,0).toFixed(2);$('allWalks').textContent=walks.length;$('longest').textContent=Math.max(0,...walks.map(w=>w.miles)).toFixed(2);
+ const bp=walks.filter(w=>w.pace>0).map(w=>w.pace);$('bestPace').textContent=bp.length?fmtPace(Math.min(...bp)):'—';
+ const recentList=walks.slice(0,8).map(w=>`<div class="walkitem"><div><strong>${new Date(w.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</strong><div class="notice">${w.routeName?esc(w.routeName)+' · ':''}${w.steps.toLocaleString()} steps · ${w.source||'GPS estimate'} · ${fmtDuration(w.ms)}</div></div><div style="text-align:right"><strong>${w.miles.toFixed(2)} mi</strong><div class="notice">${w.pace?fmtPace(w.pace)+' /mi':'—'}</div></div></div>`).join('');
+ const historyList=walks.map((w,i)=>`<div class="walkitem"><div><strong>${new Date(w.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</strong><div class="notice">${w.routeName?esc(w.routeName)+' · ':''}${w.steps.toLocaleString()} steps · ${w.source||'GPS estimate'} · ${fmtDuration(w.ms)}</div></div><div style="text-align:right"><strong>${w.miles.toFixed(2)} mi</strong><div class="notice">${w.pace?fmtPace(w.pace)+' /mi':'—'}</div><button class="danger" style="padding:7px 10px;margin-top:6px;font-size:11px" onclick="deleteWalk(${i})">DELETE WALK</button></div></div>`).join('');
+ $('recentHome').innerHTML=recentList||'<div class="muted">Your completed walks will show up here.</div>';$('historyList').innerHTML=historyList||'<div class="muted">No walks logged yet.</div>';
+ renderActivityChart();renderRoutes();renderHomeRoutes();
+}
+
+function setChartRange(range){chartRange=range;document.querySelectorAll('#rangeControls button').forEach(b=>b.classList.toggle('selected',b.dataset.range===range));renderActivityChart()}
+function setChartMetric(metric){chartMetric=metric;document.querySelectorAll('#metricControls button').forEach(b=>b.classList.toggle('selected',b.dataset.metric===metric));renderActivityChart()}
+function showChartDetail(bar){
+ const tip=$('chartTooltip'),chart=$('activityChart');if(!tip||!bar||!chart)return;
+ document.querySelectorAll('#activityChart .chart-bar').forEach(b=>b.classList.toggle('selected',b===bar));
+ tip.innerHTML=`<strong>${esc(bar.dataset.total)} ${esc(bar.dataset.unit)}</strong><div>${esc(bar.dataset.date)}</div>`;
+ tip.classList.add('visible');
+ const chartRect=chart.getBoundingClientRect(),barRect=bar.getBoundingClientRect();
+ const tipWidth=tip.offsetWidth,tipHeight=tip.offsetHeight;
+ const center=barRect.left-chartRect.left+barRect.width/2;
+ const safeCenter=Math.max(tipWidth/2+4,Math.min(chart.clientWidth-tipWidth/2-4,center));
+ const above=barRect.top-chartRect.top-tipHeight-12;
+ tip.style.left=safeCenter+'px';
+ tip.style.top=Math.max(4,above)+'px';
+}
+function renderActivityChart(){
+ const now=new Date(),items=[];let periodLabel='',subLabel='';
+ const dayStart=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+ const dailyValue=d=>{const key=dayStart(d).toDateString(),h=healthDays[key];if(h)return Number(h[chartMetric]||0);const dayWalks=walks.filter(w=>dayStart(new Date(w.date)).getTime()===dayStart(d).getTime());return dayWalks.reduce((sum,w)=>sum+Number(w[chartMetric]||0),0)};
+ if(chartRange==='day'){items.push({label:'Today',detail:now.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),value:dailyValue(now)});periodLabel='Today';subLabel='Daily total'}
+ if(chartRange==='week'||chartRange==='month'){const count=chartRange==='week'?7:30;for(let i=count-1;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);items.push({label:d.toLocaleDateString(undefined,{weekday:chartRange==='week'?'short':undefined,day:'numeric'}),detail:d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),value:dailyValue(d)})}periodLabel=chartRange==='week'?'Last 7 days':'Last 30 days';subLabel='Daily totals'}
+ if(chartRange==='6m'||chartRange==='year'){const count=chartRange==='6m'?6:12;for(let i=count-1;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),next=new Date(d.getFullYear(),d.getMonth()+1,1);let value=0;for(const [key,h] of Object.entries(healthDays)){const hd=new Date(key);if(hd>=d&&hd<next)value+=Number(h[chartMetric]||0)}if(chartMetric==='miles'){for(const w of walks){const wd=new Date(w.date);if(wd>=d&&wd<next&&!healthDays[dayStart(wd).toDateString()])value+=Number(w.miles||0)}}else{for(const w of walks){const wd=new Date(w.date);if(wd>=d&&wd<next&&!healthDays[dayStart(wd).toDateString()])value+=Number(w.steps||0)}}items.push({label:d.toLocaleDateString(undefined,{month:'short'}),detail:d.toLocaleDateString(undefined,{month:'long',year:'numeric'}),value})}periodLabel=chartRange==='6m'?'Last 6 months':'Last year';subLabel='Monthly totals'}
+ const total=items.reduce((sum,x)=>sum+x.value,0),average=items.length?total/items.length:0,max=Math.max(1,...items.map(x=>x.value));
+ $('chartPeriodLabel').textContent=periodLabel;$('chartSubLabel').textContent=subLabel;$('chartTotal').textContent=chartMetric==='miles'?total.toFixed(2)+' mi':Math.round(total).toLocaleString()+' steps';
+ const averageText=chartMetric==='miles'?average.toFixed(2)+' mi':Math.round(average).toLocaleString()+' steps';$('chartAverage').innerHTML=`Average: <strong>${averageText}</strong> per ${chartRange==='day'?'day':(chartRange==='6m'||chartRange==='year')?'month':'day'}`;
+ const chart=$('activityChart');chart.innerHTML='<div class="chart-tooltip" id="chartTooltip" aria-live="polite"></div>'+items.map(x=>{const height=x.value?Math.max(3,x.value/max*100):0;const display=chartMetric==='miles'?x.value.toFixed(2):Math.round(x.value).toLocaleString();const unit=chartMetric==='miles'?'miles':'steps';return `<div class="chart-col"><div class="chart-track"><button type="button" class="chart-bar" style="height:${height}%" aria-label="Show total ${display} ${unit} for ${esc(x.detail)}" data-total="${esc(display)}" data-unit="${unit}" data-date="${esc(x.detail)}" onclick="showChartDetail(this)"></button></div><div class="chart-label">${esc(x.label)}</div></div>`}).join('');
+ const hasHealth=Object.keys(healthDays).length>0;$('chartNote').textContent=hasHealth?'Daily totals come from Apple Health. Days without a Health sync may show completed Stride walk totals instead.':'Sync Apple Health each day to build your daily history. Completed Stride walks are shown as a fallback.';
+}
+
+function deleteWalk(index){
+ if(!Number.isInteger(index)||index<0||index>=walks.length)return;
+ const walk=walks[index],date=new Date(walk.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+ if(!confirm(`Delete the ${date} walk (${Number(walk.miles).toFixed(2)} mi)? This cannot be undone.`))return;
+ walks.splice(index,1);put('stride_walks',walks);render();
+}
+function saveSettings(){settings={stride:Math.max(10,Math.min(48,Number($('stride').value)||28)),goal:Math.max(1,Number($('goal').value)||10)};put('stride_settings',settings);alert('Settings saved.');render()}
+function exportData(){const blob=new Blob([JSON.stringify({walks,routes,settings},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='stride-walk-data.json';a.click();URL.revokeObjectURL(a.href)}
+function clearAll(){if(confirm('Delete all saved walks, routes and settings? This cannot be undone.')){walks=[];routes=[];healthCurrent=null;healthDays={};put('stride_walks',walks);put('stride_routes',routes);localStorage.removeItem('stride_health_current');localStorage.removeItem('stride_health_days');localStorage.removeItem('stride_settings');location.reload()}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('stride').value=settings.stride;$('goal').value=settings.goal;receiveHealthSync();if(!recording&&get('stride_active_session',null))restoreWalkSession();render();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
